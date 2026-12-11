@@ -121,6 +121,11 @@ WHITENOISE_AUTOREFRESH = True
 
 CORS_ALLOWED_ORIGINS = env_list("CORS_ALLOWED_ORIGINS", "http://localhost:5173")
 CORS_ALLOWED_ORIGIN_REGEXES = env_list("CORS_ALLOWED_ORIGIN_REGEXES")
+# The web app's Sentry SDK links browser and API traces with these two headers; without them in the
+# allow-list, every cross-origin preflight fails and the whole app looks offline.
+from corsheaders.defaults import default_headers  # noqa: E402
+
+CORS_ALLOW_HEADERS = (*default_headers, "sentry-trace", "baggage")
 CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS")
 
 # ---- Product settings -------------------------------------------------------

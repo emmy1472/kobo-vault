@@ -61,3 +61,21 @@ class SentryTestEndpointTests(TestCase):
         self.assertEqual(client.post("/api/ops/sentry-test/").status_code, 401)
         client.force_authenticate(User.objects.create_user(email="c@x.io", password="pw-123456789", full_name="C"))
         self.assertEqual(client.post("/api/ops/sentry-test/").status_code, 403)
+
+
+class CorsTracingHeaderTests(TestCase):
+    def test_preflight_allows_sentry_tracing_headers(self):
+        """Regression: enabling Sentry in the web app broke every API call at the CORS preflight."""
+        from django.test import override_settings
+
+        with override_settings(CORS_ALLOWED_ORIGINS=["https://kobo-vault-app.vercel.app"]):
+            r = self.client.options(
+                "/api/auth/login/",
+                HTTP_ORIGIN="https://kobo-vault-app.vercel.app",
+                HTTP_ACCESS_CONTROL_REQUEST_METHOD="POST",
+                HTTP_ACCESS_CONTROL_REQUEST_HEADERS="authorization,content-type,sentry-trace,baggage",
+            )
+        self.assertEqual(r.status_code, 200)
+        allowed = r["Access-Control-Allow-Headers"].lower()
+        for header in ("authorization", "content-type", "sentry-trace", "baggage"):
+            self.assertIn(header, allowed)
