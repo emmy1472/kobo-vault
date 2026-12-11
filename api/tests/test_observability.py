@@ -50,3 +50,14 @@ class SecurityHeaderTests(TestCase):
         self.assertEqual(r["Content-Type"], "application/json")
         self.assertEqual(r.json(), {"detail": "Not found."})
         self.assertIn("default-src 'none'", r["Content-Security-Policy"])
+
+
+class SentryTestEndpointTests(TestCase):
+    def test_only_staff_can_trigger_the_test_error(self):
+        from rest_framework.test import APIClient
+        from users.models import User
+
+        client = APIClient()
+        self.assertEqual(client.post("/api/ops/sentry-test/").status_code, 401)
+        client.force_authenticate(User.objects.create_user(email="c@x.io", password="pw-123456789", full_name="C"))
+        self.assertEqual(client.post("/api/ops/sentry-test/").status_code, 403)

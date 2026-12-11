@@ -82,3 +82,18 @@ class ResetDemoView(APIView):
             return Response({"detail": "Forbidden."}, status=403)
         demo.reset()
         return Response({"status": "reset"})
+
+
+class SentryTestError(Exception):
+    """Raised on purpose by SentryTestView."""
+
+
+class SentryTestView(APIView):
+    """Staff-only: crash on purpose so the error-tracking pipeline (and its scrubbing) can be checked."""
+
+    permission_classes = [IsAdminUser]
+
+    @extend_schema(tags=["ops"], summary="Raise a test error for Sentry (staff)", request=OpenApiTypes.OBJECT, responses={500: OpenApiTypes.OBJECT})
+    def post(self, request):
+        pin = request.data.get("pin")  # noqa: F841 - deliberately a local variable, to prove frame vars are scrubbed
+        raise SentryTestError("Kobo Vault Sentry test (API): this error was raised on purpose")

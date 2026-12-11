@@ -45,6 +45,7 @@ urlpatterns = [
     path("api/health/", ops.HealthView.as_view()),
     path("api/ops/summary/", ops.SummaryView.as_view()),
     path("api/ops/integrity/", ops.IntegrityView.as_view()),
+    path("api/ops/sentry-test/", ops.SentryTestView.as_view()),
     path("api/cron/reset-demo/", ops.ResetDemoView.as_view()),
     # docs
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
