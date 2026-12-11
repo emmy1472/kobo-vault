@@ -24,8 +24,9 @@ jobs:
         with:
           target: https://kobo-vault-app.vercel.app
           rules_file_name: .zap/web-rules.tsv
-          cmd_options: "-a -j"
+          cmd_options: "-a -j -I"   # -I: warnings are reported, only FAIL rules break the build
           allow_issue_writing: false
+          fail_action: true
           artifact_name: zap-web-report
 
   api-scan:
@@ -41,6 +42,7 @@ jobs:
           target: https://kobo-vault-api.vercel.app/api/schema/
           format: openapi
           rules_file_name: .zap/api-rules.tsv
-          cmd_options: "-a -S"
+          cmd_options: "-a -S -I"   # -S: safe mode, no attack payloads against the live demo
           allow_issue_writing: false
+          fail_action: true
           artifact_name: zap-api-report

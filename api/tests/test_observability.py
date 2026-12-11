@@ -40,3 +40,13 @@ class SecurityHeaderTests(TestCase):
         self.assertEqual(r["Cache-Control"], "no-store")
         self.assertEqual(r["X-Content-Type-Options"], "nosniff")
         self.assertEqual(r["X-Frame-Options"], "DENY")
+
+    def test_unknown_urls_answer_in_locked_down_json(self):
+        from django.test import override_settings
+
+        with override_settings(DEBUG=False):
+            r = self.client.get("/api/no-such-thing/")
+        self.assertEqual(r.status_code, 404)
+        self.assertEqual(r["Content-Type"], "application/json")
+        self.assertEqual(r.json(), {"detail": "Not found."})
+        self.assertIn("default-src 'none'", r["Content-Security-Policy"])

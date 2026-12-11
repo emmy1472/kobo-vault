@@ -19,6 +19,10 @@ export default defineConfig({
         telemetry: false,
       }),
   ],
-  build: { sourcemap: uploadSourceMaps ? "hidden" : false },
+  build: {
+    sourcemap: uploadSourceMaps ? "hidden" : false,
+    // Fonts stay real files: the CSP allows font-src 'self' only, never data: URLs.
+    assetsInlineLimit: (file: string) => (/\.woff2?$/.test(file) ? false : undefined),
+  },
   server: { port: 5173, proxy: { "/api": "http://127.0.0.1:8000" } },
 });

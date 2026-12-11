@@ -16,5 +16,18 @@ class ApiSecurityHeaders:
             response.setdefault("Content-Security-Policy", self.API_CSP)
             response.setdefault("Cache-Control", "no-store")  # balances and receipts must not be cached
         response.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
-        response.setdefault("Cross-Origin-Resource-Policy", "same-site")
+        response.setdefault("Cross-Origin-Resource-Policy", "same-origin")  # CORS fetches from the web app are unaffected
         return response
+
+
+def json_not_found(request, exception=None):
+    """Unknown URLs answer in JSON like the rest of the API (Django's default is an HTML page)."""
+    from django.http import JsonResponse
+
+    return JsonResponse({"detail": "Not found."}, status=404)
+
+
+def json_server_error(request):
+    from django.http import JsonResponse
+
+    return JsonResponse({"detail": "Something went wrong on our side. It has been reported."}, status=500)

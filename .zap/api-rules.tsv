@@ -1,1 +1,10 @@
-# rule_id	IGNORE|WARN|FAIL	reason
+# rule_id	IGNORE|WARN|FAIL	reason (ZAP reads the first two columns)
+10020	FAIL	Anti-clickjacking header: every page must refuse framing
+10021	FAIL	X-Content-Type-Options must be nosniff
+10038	FAIL	A Content-Security-Policy must be set
+10202	FAIL	Absence of anti-CSRF tokens on forms (the app uses JWT, not cookies)
+40012	FAIL	Reflected XSS
+40014	FAIL	Persistent XSS
+40018	FAIL	SQL injection
+10109	IGNORE	Informational
+90005	IGNORE	Request header, informational

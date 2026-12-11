@@ -1,1 +1,16 @@
-# rule_id	IGNORE|WARN|FAIL	reason
+# rule_id	IGNORE|WARN|FAIL	reason (ZAP reads the first two columns)
+10020	FAIL	Anti-clickjacking header: every page must refuse framing
+10021	FAIL	X-Content-Type-Options must be nosniff
+10038	FAIL	A Content-Security-Policy must be set
+10202	FAIL	Absence of anti-CSRF tokens on forms (the app uses JWT, not cookies)
+40012	FAIL	Reflected XSS
+40014	FAIL	Persistent XSS
+40018	FAIL	SQL injection
+10015	IGNORE	Cache-control on public static files: hashed assets are immutable by design; no customer data is in the HTML (it comes from the API, which sends no-store)
+10049	IGNORE	Storable content: same reason as 10015
+10050	IGNORE	Retrieved from cache: same reason as 10015
+10109	IGNORE	Informational: 'modern web application' (a React SPA)
+90005	IGNORE	Sec-Fetch-* are request headers browsers send; informational for a scanner
+10027	IGNORE	'Suspicious comments' are licence/doc comments inside minified vendor bundles
+10035	IGNORE	HSTS missing only on 304 Not Modified replies from the CDN; every 200 carries max-age=63072000
+10055	IGNORE	style-src-attr 'unsafe-inline' is for React style={...} attributes only; style and script elements are 'self'
