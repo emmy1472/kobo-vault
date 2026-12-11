@@ -5,6 +5,7 @@ import { Avatar, CopyButton, ErrorNote, PageHead, useToast } from "../components
 import { api, logout, session, User } from "../lib/api";
 import { groupNumber, longDate } from "../lib/format";
 import { useInstall } from "../lib/pwa";
+import InstallPrompt from "../components/InstallPrompt";
 
 const API = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
 
@@ -24,7 +25,7 @@ function Row({ icon, title, text, end, to, href, onClick }: { icon: string; titl
 
 export default function Settings({ user }: { user: User }) {
   const toast = useToast();
-  const { state: install, install: doInstall } = useInstall();
+  const { state: install } = useInstall();
   const [password, setPassword] = useState("");
   const [pin, setPin] = useState("");
   const [current, setCurrent] = useState("");
@@ -88,8 +89,7 @@ export default function Settings({ user }: { user: User }) {
       <section className="section">
         <span className="label">App</span>
         <div className="list">
-          {install === "prompt" && <Row icon="install" title="Install Kobo Vault" text="Add it to your home screen or desktop; opens full screen." onClick={doInstall} />}
-          {install === "ios" && <Row icon="share" title="Install on iPhone" text="Tap Share, then Add to Home Screen." />}
+          {(install === "prompt" || install === "manual") && <div style={{ padding: "12px 0" }}><InstallPrompt variant="button" /></div>}
           {install === "installed" && <Row icon="install" title="Installed" text="You're using the Kobo Vault app." end={<span className="badge pos">Installed</span>} />}
           {user.is_staff && <Row icon="ops" title="Back office" text="Ledger health and money flow" to="/ops" />}
           <Row icon="book" title="API documentation" text="OpenAPI schema and Swagger UI" href={`${API}/api/docs/`} />

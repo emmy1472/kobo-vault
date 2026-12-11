@@ -1,6 +1,7 @@
 import { FormEvent, ReactNode, useState } from "react";
 import { Link } from "react-router";
 import Icon, { Logo } from "../components/Icon";
+import InstallPrompt from "../components/InstallPrompt";
 import { Avatar, ErrorNote } from "../components/ui";
 import { login } from "../lib/api";
 
@@ -72,6 +73,7 @@ export default function Login() {
         <button className="btn primary lg block" disabled={!!busy}>{busy === "form" ? "Signing in…" : "Sign in"}</button>
       </form>
       <p className="muted small">New to Kobo Vault? <Link to="/register" className="link">Open an account</Link></p>
+      <InstallPrompt variant="button" />
     </AuthShell>
   );
 }

@@ -462,3 +462,8 @@ dialog.sheet[open] { animation: pop 0.16s ease-out; }
 @media (display-mode: standalone) {
   body { overscroll-behavior-y: none; }
 }
+
+/* Install instructions */
+.steps { margin: 0; padding: 0; list-style: none; counter-reset: step; display: flex; flex-direction: column; gap: 14px; }
+.steps li { counter-increment: step; display: flex; gap: 12px; align-items: flex-start; font-size: 15px; line-height: 1.45; }
+.steps li::before { content: counter(step); flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--sunken); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }

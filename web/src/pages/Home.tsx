@@ -2,6 +2,7 @@ import { Link } from "react-router";
 import { ActivityList } from "../components/ActivityRow";
 import BalanceChart from "../components/BalanceChart";
 import Icon from "../components/Icon";
+import InstallPrompt from "../components/InstallPrompt";
 import { Amount, AssetMark, CopyButton, Empty, Money, Skeleton, Spinner } from "../components/ui";
 import { Activity, Page, User, Wallet } from "../lib/api";
 import { groupNumber, pct } from "../lib/format";
@@ -48,6 +49,8 @@ export default function Home({ user }: { user: User }) {
           <Link to="/withdraw" className="btn"><Icon name="bank" size={16} />Withdraw</Link>
         </div>
       </section>
+
+      <InstallPrompt />
 
       {todo.length > 0 && (
         <section className="stack tight" aria-label="Finish setting up">
