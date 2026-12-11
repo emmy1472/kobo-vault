@@ -14,3 +14,4 @@
 10027	IGNORE	'Suspicious comments' are licence/doc comments inside minified vendor bundles
 10035	IGNORE	HSTS missing only on 304 Not Modified replies from the CDN; every 200 carries max-age=63072000
 10055	IGNORE	style-src-attr 'unsafe-inline' is for React style={...} attributes only; style and script elements are 'self'
+10094	IGNORE	"Base64 disclosure" matches binary data in self-hosted .woff2 font files and hashed font filenames in the CSS; no secrets
