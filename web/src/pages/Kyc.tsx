@@ -1,4 +1,5 @@
 import { FormEvent, useState } from "react";
+import { Link } from "react-router";
 import Icon from "../components/Icon";
 import { ErrorNote, Money, Notice, PageHead, Spinner, useToast } from "../components/ui";
 import { api, session, User } from "../lib/api";
@@ -74,6 +75,8 @@ export default function Kyc() {
         </div>
         <p className="faint xs" style={{ marginTop: 8 }}>Crypto trading starts at tier 2.</p>
       </section>
+
+      {k.tier >= 2 && <Link to="/crypto" className="prompt-row"><span className="kind-icon" style={{ width: 36, height: 36 }}><Icon name="chart" size={18} /></span><div className="grow"><b>Crypto trading is unlocked</b><span>Buy and sell BTC, ETH, USDT and SOL.</span></div><Icon name="next" size={16} /></Link>}
 
       {k.tier === 1 && (
         <form className="stack" onSubmit={submit("kyc/tier2/", { bvn, date_of_birth: dob })}>

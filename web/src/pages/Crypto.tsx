@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import Icon from "../components/Icon";
 import ReceiptView from "../components/ReceiptView";
@@ -23,6 +23,7 @@ export default function Crypto({ user }: { user: User }) {
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<Receipt | null>(null);
   const left = useCountdown(quote?.expires_at ?? null);
+  const panel = useRef<HTMLElement>(null);
 
   // Prices refresh every minute while the page is open.
   useEffect(() => { const t = setInterval(markets.reload, 60_000); return () => clearInterval(t); }, [markets.reload]);
@@ -38,7 +39,23 @@ export default function Crypto({ user }: { user: User }) {
     : <>≈ <Money value={amt * Number(m.sell_price)} /></>;
   const problem = !amt ? null : side === "buy" ? (amt > bal("NGN") ? "That's more than your naira balance." : null) : amt > bal(asset) ? `You hold ${units(bal(asset))} ${asset}.` : null;
 
-  const pick = (code: string) => { setAsset(code); setQuote(null); setError(null); setAmount(""); };
+  const pick = (code: string) => {
+    setAsset(code); setQuote(null); setError(null); setAmount("");
+    // On phones the trade panel sits under the list: bring it into view so the tap visibly does something.
+    if (window.matchMedia("(max-width: 1100px)").matches) setTimeout(() => panel.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+  };
+
+  // The one thing stopping a trade right now, with the button that fixes it.
+  const nairaBal = bal("NGN");
+  const blocker = !canTrade
+    ? { icon: "shield", title: "Verify your BVN to trade", text: "Crypto needs verification tier 2. In this demo any 11 digits work and it takes a few seconds.", to: "/kyc", cta: "Verify BVN" }
+    : !user.has_pin
+      ? { icon: "lock", title: "Set a transaction PIN", text: "Every trade is approved with your 4-digit PIN.", to: "/settings", cta: "Set PIN" }
+      : side === "buy" && wallets.data && nairaBal < 100
+        ? { icon: "plus", title: "Add naira first", text: "You pay for crypto from your naira balance. Demo naira is free and instant.", to: "/add-money", cta: "Add money" }
+        : side === "sell" && wallets.data && bal(asset) <= 0
+          ? { icon: "info", title: `You don't hold any ${asset}`, text: "Switch to Buy to get some first.", to: null, cta: null }
+          : null;
 
   const getQuote = async (e?: FormEvent) => {
     e?.preventDefault();
@@ -63,13 +80,6 @@ export default function Crypto({ user }: { user: User }) {
   return (
     <div className="page">
       <PageHead title="Crypto" sub={markets.data ? `Naira prices · ${Number(markets.data.spread) * 100}% spread · quotes held for ${ttl}s` : " "} />
-      {!canTrade && (
-        <Link to="/kyc" className="prompt-row">
-          <span className="kind-icon" style={{ width: 36, height: 36 }}><Icon name="shield" size={18} /></span>
-          <div className="grow"><b>Verify your BVN to trade</b><span>Trading needs verification tier 2. Prices are open to everyone.</span></div>
-          <Icon name="next" size={16} />
-        </Link>
-      )}
 
       <div className="trade-grid">
         <section className="section">
@@ -96,7 +106,7 @@ export default function Crypto({ user }: { user: User }) {
           {markets.data?.assets.some((a) => a.source === "fallback") && <p className="faint small">Live prices are unavailable right now; showing fallback prices.</p>}
         </section>
 
-        <section className="panel pad trade-panel" aria-label="Trade">
+        <section className="panel pad trade-panel" aria-label="Trade" ref={panel}>
           {m && (
             <form className="stack" style={{ gap: 20 }} onSubmit={getQuote}>
               <Segmented full label="Buy or sell" value={side} onChange={(v) => { setSide(v); setQuote(null); setAmount(""); setError(null); }}
@@ -114,8 +124,14 @@ export default function Crypto({ user }: { user: User }) {
                   hint={<>Balance {units(bal(asset))} {asset}{bal(asset) > 0 && <> · <button type="button" className="link" onClick={() => setAmount(String(bal(asset)))}>Sell all</button></>}{estimate && <> · {estimate}</>}</>} />
               )}
               <ErrorNote>{error}</ErrorNote>
-              {canTrade && !user.has_pin && <Notice icon="lock" tone="warn">Set a transaction PIN to trade. <Link to="/settings" className="link">Set one</Link></Notice>}
-              <button className="btn primary lg block" disabled={!canTrade || busy || !(amt > 0) || !!problem || !user.has_pin}>{busy ? "Getting a price…" : "Get a price"}</button>
+              {blocker ? (
+                <div className="stack tight">
+                  <Notice icon={blocker.icon} tone="warn"><b>{blocker.title}.</b> {blocker.text}</Notice>
+                  {blocker.to && <Link to={blocker.to} className="btn primary lg block">{blocker.cta}</Link>}
+                </div>
+              ) : (
+                <button className="btn primary lg block" disabled={busy || !(amt > 0) || !!problem}>{busy ? "Getting a price…" : "Get a price"}</button>
+              )}
               <p className="faint xs">The quote locks the price for {ttl} seconds. Nothing is bought or sold until you approve it with your PIN.</p>
             </form>
           )}
