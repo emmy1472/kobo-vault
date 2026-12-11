@@ -90,7 +90,7 @@ k6 run -e BASE_URL=https://kobo-vault-api.vercel.app loadtest/double-spend.js
 |---|---|
 | API | Django 5.2, Django REST Framework, SimpleJWT, drf-spectacular (OpenAPI) |
 | Database | PostgreSQL (Supabase) in its own schema; SQLite for local dev and tests |
-| Web | React 19, React Router 7, TypeScript, Vite; no UI kit, hand-built SVG charts |
+| Web | React 19, React Router 7, TypeScript, Vite. Installable PWA (vite-plugin-pwa / Workbox: precached app shell, API never cached, update prompt). Radix primitives, Phosphor icons, react-number-format, IBM Plex (self-hosted), native `<dialog>` sheets, hand-built SVG charts |
 | Integrations | Paystack (test mode), CoinGecko public prices |
 | Hosting | Vercel (Python function + static site), Vercel Cron for the daily demo reset |
 | CI | GitHub Actions: Django checks, migration drift check, strict OpenAPI validation, 53 tests, typed web build, k6 on Postgres, ZAP, gitleaks |

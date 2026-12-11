@@ -42,4 +42,17 @@ export const KIND_LABEL: Record<string, string> = {
   transfer: "Transfer", deposit: "Deposit", withdrawal: "Withdrawal", buy: "Crypto buy", sell: "Crypto sell", adjustment: "Adjustment",
 };
 
-export const ASSET_COLOR: Record<string, string> = { NGN: "#1f8a5b", BTC: "#f2a93b", ETH: "#6b7fd7", USDT: "#2aa58a", SOL: "#9b5de5" };
+// Coin marks use each asset's recognisable brand-ish hue, deepened so white glyphs pass contrast.
+export const ASSET_COLOR: Record<string, string> = { NGN: "#0d6b4c", BTC: "#c26a00", ETH: "#4f5fae", USDT: "#1d7f6a", SOL: "#7546c9" };
+
+export const ASSET_NAME: Record<string, string> = { NGN: "Naira", BTC: "Bitcoin", ETH: "Ethereum", USDT: "Tether", SOL: "Solana" };
+
+/** "Today" / "Yesterday" / "Mon 8 Dec" heading for grouping a list by day. */
+export function dayLabel(iso: string) {
+  const d = new Date(iso), t = new Date(), y = new Date(); y.setDate(t.getDate() - 1);
+  if (d.toDateString() === t.toDateString()) return "Today";
+  if (d.toDateString() === y.toDateString()) return "Yesterday";
+  return d.toLocaleDateString("en-NG", { weekday: "short", day: "numeric", month: "short", year: d.getFullYear() === t.getFullYear() ? undefined : "numeric" });
+}
+
+export const time = (iso: string) => new Date(iso).toLocaleTimeString("en-NG", { hour: "numeric", minute: "2-digit" });

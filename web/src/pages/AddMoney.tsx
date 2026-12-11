@@ -1,10 +1,11 @@
+import * as ToggleGroup from "@radix-ui/react-toggle-group";
 import { FormEvent, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import Icon from "../components/Icon";
+import { PaymentTabs } from "../components/Layout";
 import ReceiptView from "../components/ReceiptView";
-import { ErrorNote, PageHead, Spinner } from "../components/ui";
+import { AmountInput, ErrorNote, Money, Notice, PageHead, Spinner } from "../components/ui";
 import { api, Receipt, User } from "../lib/api";
-import { naira } from "../lib/format";
 import { useApi } from "../lib/hooks";
 
 type Config = { paystack_enabled: boolean; demo_funding: boolean; demo_daily_cap: string; demo_funded_today: string };
@@ -54,54 +55,56 @@ export default function AddMoney({ user }: { user: User }) {
   if (result) {
     return (
       <div className="page narrow">
-        <PageHead title="Add money" back="/" />
-        <section className="card">
-          {result.status === "success" && result.receipt ? <ReceiptView r={result.receipt} />
-            : result.status === "pending" ? <div className="center stack"><Spinner /><p>Waiting for Paystack to confirm your payment…</p></div>
-            : <div className="center stack"><span className="receipt-fail"><Icon name="x" size={26} /></span><p><b>Payment not completed</b></p><p className="muted">{result.failure_reason ?? "The payment was cancelled or failed."}</p></div>}
-        </section>
-        <div className="row gap">
-          <button className="btn" onClick={() => { setResult(null); setAmount(""); setParams({}); }}>Add more</button>
+        <PageHead title={result.status === "success" ? "Money added" : result.status === "pending" ? "Confirming payment" : "Payment not completed"} />
+        {result.status === "success" && result.receipt ? <ReceiptView r={result.receipt} />
+          : result.status === "pending" ? <div className="row"><span className="spinner" /><p>Waiting for Paystack to confirm your payment…</p></div>
+          : <ErrorNote>{result.failure_reason ?? "The payment was cancelled or failed. You weren't charged."}</ErrorNote>}
+        <div className="row">
           <Link to="/" className="btn primary">Done</Link>
+          <button className="btn" onClick={() => { setResult(null); setAmount(""); setParams({}); }}>Add more</button>
         </div>
       </div>
     );
   }
 
   const capLeft = cfg.data ? Number(cfg.data.demo_daily_cap) - Number(cfg.data.demo_funded_today) : 0;
+  const amt = Number(amount);
+  const problem = !amount ? null : amt < 100 ? "The minimum is ₦100." : method === "demo" && amt > capLeft ? "That's over today's demo allowance." : null;
+
   return (
     <div className="page narrow">
-      <PageHead title="Add money" sub={user.kyc_tier === 1 ? "Tier 1 wallets can hold up to ₦300,000." : "Fund your naira wallet."} back="/" />
+      <PageHead title="Payments" />
+      <PaymentTabs />
       {!cfg.data ? <Spinner /> : (
-        <form className="card stack" onSubmit={submit}>
-          <div className="segmented" role="radiogroup" aria-label="Method">
+        <form className="stack" style={{ gap: 24 }} onSubmit={submit}>
+          <ToggleGroup.Root type="single" value={method} onValueChange={(v) => v && setMethod(v as "demo" | "paystack")} className="options" aria-label="How to add money">
             {cfg.data.demo_funding && (
-              <button type="button" role="radio" aria-checked={method === "demo"} className={method === "demo" ? "on" : ""} onClick={() => setMethod("demo")}>
-                <Icon name="gift" /><span><b>Demo funds</b><small>Instant, free</small></span>
-              </button>
+              <ToggleGroup.Item value="demo" className="option">
+                <Icon name="gift" size={20} /><span><b>Demo naira</b><small>Instant and free · <Money value={capLeft} whole /> left today</small></span>
+              </ToggleGroup.Item>
             )}
-            <button type="button" role="radio" aria-checked={method === "paystack"} className={method === "paystack" ? "on" : ""} onClick={() => setMethod("paystack")} disabled={!cfg.data.paystack_enabled}>
-              <Icon name="card" /><span><b>Card</b><small>{cfg.data.paystack_enabled ? "Paystack test mode" : "Not configured"}</small></span>
-            </button>
+            <ToggleGroup.Item value="paystack" className="option" disabled={!cfg.data.paystack_enabled}>
+              <Icon name="card" size={20} /><span><b>Debit card</b><small>{cfg.data.paystack_enabled ? "Paystack test mode" : "Paystack isn't configured"}</small></span>
+            </ToggleGroup.Item>
+          </ToggleGroup.Root>
+
+          <div className="stack tight">
+            <AmountInput label="Amount" value={amount} onChange={setAmount} autoFocus error={problem}
+              hint={user.kyc_tier === 1 ? "Tier 1 accounts can hold up to ₦300,000." : undefined} />
+            <div className="presets">
+              {PRESETS.map((p) => <button type="button" key={p} className="preset" onClick={() => setAmount(String(p))}>₦{p.toLocaleString()}</button>)}
+            </div>
           </div>
 
-          <label className="field">
-            <span>Amount</span>
-            <div className="money-input"><span>₦</span><input inputMode="decimal" placeholder="0.00" value={amount} autoFocus
-              onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, "").replace(/(\..*)\./g, "$1"))} /></div>
-            {method === "demo" && <small className="muted">{naira(capLeft)} of demo funds left today</small>}
-          </label>
-          <div className="chips">{PRESETS.map((p) => <button type="button" key={p} className="chip" onClick={() => setAmount(String(p))}>{naira(p).replace(".00", "")}</button>)}</div>
-
           {method === "paystack" && (
-            <div className="note">
-              <Icon name="card" size={16} />
-              <span>You'll go to Paystack's test checkout. Use test card <b className="mono">4084 0840 8408 4081</b>, any future expiry, CVV <b className="mono">408</b>, PIN <b className="mono">0000</b>, OTP <b className="mono">123456</b> if asked. No real money is charged.</span>
-            </div>
+            <Notice icon="card">
+              You'll go to Paystack's test checkout; no real money is charged. Use card <b className="mono">4084 0840 8408 4081</b>, any future expiry,
+              CVV <b className="mono">408</b>, PIN <b className="mono">0000</b> and OTP <b className="mono">123456</b>.
+            </Notice>
           )}
           <ErrorNote>{error}</ErrorNote>
-          <button className="btn primary block" disabled={busy || !(Number(amount) >= 100)}>
-            {busy ? "Working…" : method === "paystack" ? `Pay ${amount ? naira(amount) : ""} with Paystack` : `Add ${amount ? naira(amount) : "funds"}`}
+          <button className="btn primary lg block" disabled={busy || amt < 100 || !!problem}>
+            {busy ? "Working…" : method === "paystack" ? <>Pay {amt >= 100 && <Money value={amt} />} with Paystack</> : <>Add {amt >= 100 ? <Money value={amt} /> : "money"}</>}
           </button>
         </form>
       )}

@@ -1,10 +1,11 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import Icon from "../components/Icon";
+import { PaymentTabs } from "../components/Layout";
 import ReceiptView from "../components/ReceiptView";
-import { Avatar, ErrorNote, PageHead, PinModal, Spinner } from "../components/ui";
+import { AmountInput, Avatar, Money, Notice, PageHead, PinModal } from "../components/ui";
 import { api, newKey, Receipt, User, Wallet } from "../lib/api";
-import { naira } from "../lib/format";
+import { groupNumber, naira } from "../lib/format";
 import { useApi, useDebounced } from "../lib/hooks";
 
 type Resolved = { account_number: string; name: string; is_self: boolean };
@@ -19,7 +20,6 @@ export default function Send({ user }: { user: User }) {
   const [lookupErr, setLookupErr] = useState("");
   const [confirming, setConfirming] = useState(false);
   const [done, setDone] = useState<Receipt | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const key = useMemo(newKey, [number, amount, narration]); // one key per distinct attempt
   const wallets = useApi<{ wallets: Wallet[] }>("wallets/");
   const kyc = useApi<Kyc>("kyc/");
@@ -43,10 +43,9 @@ export default function Send({ user }: { user: User }) {
   const left = Number(kyc.data?.remaining_today ?? Infinity);
   const problem = !amount ? null : amt < 100 ? "The minimum transfer is ₦100." : amt > balance ? "That's more than your balance."
     : amt > single ? `Tier ${kyc.data?.tier} can send up to ${naira(single)} per transfer.` : amt > left ? `You can send ${naira(left)} more today.` : null;
-  const ready = who && !who.is_self && amt >= 100 && !problem;
+  const ready = !!who && !who.is_self && amt >= 100 && !problem;
 
-  const submit = (e: FormEvent) => { e.preventDefault(); setError(null); if (ready) setConfirming(true); };
-
+  const submit = (e: FormEvent) => { e.preventDefault(); if (ready) setConfirming(true); };
   const send = async (pin: string) => {
     const r = await api<Receipt>("transfers/", { body: { account_number: number, amount: amt.toFixed(2), narration, pin, idempotency_key: key } });
     setConfirming(false); setDone(r); wallets.reload(); kyc.reload();
@@ -55,11 +54,11 @@ export default function Send({ user }: { user: User }) {
   if (done) {
     return (
       <div className="page narrow">
-        <PageHead title="Sent" back="/" />
-        <section className="card"><ReceiptView r={done} /></section>
-        <div className="row gap">
-          <button className="btn" onClick={() => { setDone(null); setAmount(""); setNarration(""); }}>Send again</button>
+        <PageHead title="Transfer sent" />
+        <ReceiptView r={done} />
+        <div className="row">
           <Link to="/" className="btn primary">Done</Link>
+          <button className="btn" onClick={() => { setDone(null); setAmount(""); setNarration(""); }}>Send again to {who?.name.split(" ")[0]}</button>
         </div>
       </div>
     );
@@ -67,43 +66,55 @@ export default function Send({ user }: { user: User }) {
 
   return (
     <div className="page narrow">
-      <PageHead title="Send money" sub="To any Kobo Vault account, instantly." back="/" />
-      {!user.has_pin && <div className="note"><Icon name="lock" size={16} /><span>You need a transaction PIN to send money. <Link to="/settings">Set it in Settings</Link>.</span></div>}
-      <form className="card stack" onSubmit={submit}>
-        <label className="field">
-          <span>Account number</span>
-          <input className="mono big" inputMode="numeric" maxLength={10} placeholder="10 digits" value={number}
-            onChange={(e) => setNumber(e.target.value.replace(/\D/g, ""))} autoFocus />
-        </label>
-        <div className="resolve" aria-live="polite">
-          {lookup === "busy" && <Spinner label="Looking up account" />}
-          {who && !who.is_self && <div className="payee"><Avatar name={who.name} size={32} /><b>{who.name}</b><Icon name="check" size={16} /></div>}
-          {lookup === "error" && <span className="neg small">{lookupErr}</span>}
-        </div>
-        {!who && lookup !== "busy" && !!recent.data?.length && (
-          <div className="payees">
-            <span className="label">Recent</span>
-            {recent.data.map((p) => (
-              <button type="button" key={p.account_number} className="payee-chip" onClick={() => setNumber(p.account_number)}>
-                <Avatar name={p.name} size={26} /><span><b>{p.name}</b><small className="mono">{p.account_number}</small></span>
-              </button>
-            ))}
+      <PageHead title="Payments" />
+      <PaymentTabs />
+      {!user.has_pin && <Notice icon="lock" tone="warn">You need a transaction PIN to send money. <Link to="/settings" className="link">Set one</Link></Notice>}
+
+      <form className="stack" style={{ gap: 28 }} onSubmit={submit}>
+        <div className="stack tight">
+          <label className="field">
+            <span>Recipient's account number</span>
+            <input className="lg" inputMode="numeric" maxLength={10} placeholder="10-digit account number" value={number} autoFocus autoComplete="off"
+              onChange={(e) => setNumber(e.target.value.replace(/\D/g, ""))} aria-describedby="payee" />
+          </label>
+          <div id="payee" aria-live="polite" style={{ minHeight: 24 }}>
+            {lookup === "busy" && <span className="row small faint"><span className="spinner" />Looking up account…</span>}
+            {who && !who.is_self && <span className="row small"><Icon name="checkCircle" size={18} weight="fill" /><b>{who.name}</b></span>}
+            {lookup === "error" && <span className="small danger">{lookupErr}</span>}
+            {lookup === "idle" && !who && <span className="small faint">Kobo Vault accounts only. The name appears once all 10 digits are in.</span>}
           </div>
+        </div>
+
+        {!who && !!recent.data?.length && (
+          <section className="section">
+            <span className="label">Recent</span>
+            <div className="list">
+              {recent.data.map((p) => (
+                <button type="button" key={p.account_number} className="list-row" onClick={() => setNumber(p.account_number)}>
+                  <Avatar name={p.name} size={36} />
+                  <span className="grow"><span className="title" style={{ display: "block" }}>{p.name}</span><span className="sub mono" style={{ display: "block" }}>{groupNumber(p.account_number)}</span></span>
+                  <Icon name="next" size={16} />
+                </button>
+              ))}
+            </div>
+          </section>
         )}
-        <label className="field">
-          <span>Amount</span>
-          <div className="money-input"><span>₦</span><input inputMode="decimal" placeholder="0.00" value={amount}
-            onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, "").replace(/(\..*)\./g, "$1"))} /></div>
-          <small className={problem ? "neg" : "muted"}>{problem ?? `Balance ${naira(balance)}${kyc.data ? ` · ${naira(left)} left today` : ""}`}</small>
-        </label>
-        <label className="field"><span>Narration <em>(optional)</em></span><input maxLength={100} value={narration} onChange={(e) => setNarration(e.target.value)} placeholder="What's it for?" /></label>
-        <ErrorNote>{error}</ErrorNote>
-        <button className="btn primary block" disabled={!ready || !user.has_pin}>Continue</button>
+
+        {who && !who.is_self && (
+          <>
+            <AmountInput label="Amount" value={amount} onChange={setAmount} autoFocus error={problem}
+              hint={<>Balance <Money value={balance} />{kyc.data && <> · <Money value={left} whole /> left today</>}</>} />
+            <label className="field"><span>Note <em>(optional)</em></span><input maxLength={100} value={narration} onChange={(e) => setNarration(e.target.value)} placeholder="What's it for?" /></label>
+            <button className="btn primary lg block" disabled={!ready || !user.has_pin}>
+              {ready ? <>Send <Money value={amt} /> to {who.name.split(" ")[0]}</> : "Send"}
+            </button>
+          </>
+        )}
       </form>
 
       {confirming && who && (
-        <PinModal title="Confirm transfer" onClose={() => setConfirming(false)} onSubmit={send}
-          summary={<><b>{naira(amt)}</b><span>to {who.name} · {number}</span></>} />
+        <PinModal title="Approve transfer" onClose={() => setConfirming(false)} onSubmit={send}
+          summary={<><Money value={amt} /><span className="to">to {who.name} · {groupNumber(number)}</span></>} />
       )}
     </div>
   );

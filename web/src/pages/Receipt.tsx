@@ -11,9 +11,7 @@ export default function Receipt() {
   return (
     <div className="page narrow">
       <PageHead title="Receipt" back="/activity" actions={r.data && <button className="btn sm no-print" onClick={() => window.print()}><Icon name="print" size={16} />Print</button>} />
-      <section className="card">
-        {r.loading ? <Spinner /> : r.error ? <ErrorNote>{r.error}</ErrorNote> : r.data && <ReceiptView r={r.data} />}
-      </section>
+      {r.loading ? <Spinner /> : r.error ? <ErrorNote>{r.error}</ErrorNote> : r.data && <ReceiptView r={r.data} />}
     </div>
   );
 }

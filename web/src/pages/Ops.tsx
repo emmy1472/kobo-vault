@@ -1,7 +1,7 @@
 import { useState } from "react";
 import Icon from "../components/Icon";
-import { PageHead, Spinner } from "../components/ui";
-import { KIND_LABEL, naira, nairaShort, when } from "../lib/format";
+import { Money, PageHead, Spinner } from "../components/ui";
+import { KIND_LABEL, nairaShort, when } from "../lib/format";
 import { useApi } from "../lib/hooks";
 
 type Summary = {
@@ -25,48 +25,53 @@ export default function Ops() {
   const d = s.data, i = d.integrity;
   return (
     <div className="page">
-      <PageHead title="Back office" sub="Staff view: ledger health and money flow." actions={<button className="btn sm" onClick={s.reload}><Icon name="refresh" size={16} />Re-run checks</button>} />
+      <PageHead title="Back office" sub="Staff view of ledger health and money flow." actions={<button className="btn sm" onClick={s.reload}><Icon name="refresh" size={16} />Re-run checks</button>} />
 
-      <section className={`integrity ${i.ok ? "ok" : "bad"}`}>
-        <span className="int-icon"><Icon name={i.ok ? "check" : "alert"} size={22} /></span>
-        <div>
+      <section className={`health ${i.ok ? "" : "bad"}`} role="status">
+        <span className="dot" aria-hidden="true" />
+        <div className="stack tight">
           <b>{i.ok ? "Books balance" : "Ledger problem found"}</b>
-          <span>{i.postings_checked.toLocaleString()} postings across {i.accounts_checked} accounts re-derived from scratch: every entry nets to zero, every cached balance matches its postings.</span>
-          {!i.ok && <span>Unbalanced entries: {i.unbalanced_entries.length} · mismatched accounts: {i.mismatched_accounts.length}</span>}
+          <span className="muted small">{i.postings_checked.toLocaleString()} postings across {i.accounts_checked} accounts re-derived from scratch: every entry nets to zero and every cached balance matches its postings.</span>
+          {!i.ok && <span className="danger small">Unbalanced entries: {i.unbalanced_entries.length} · mismatched accounts: {i.mismatched_accounts.length}</span>}
         </div>
       </section>
 
       <div className="stats">
-        <div className="stat"><span>Customers</span><b>{d.customers}</b><small className="muted">{Object.entries(d.by_tier).sort().map(([t, n]) => `T${t}: ${n}`).join(" · ")}</small></div>
-        <div className="stat"><span>Journal entries</span><b>{d.entries}</b></div>
-        <div className="stat"><span>Customer naira held</span><b>{naira(i.assets.find((a) => a.asset === "NGN")?.customer_balances ?? 0)}</b></div>
+        <div className="stat"><span className="label">Customers</span><b>{d.customers}</b><small className="faint">{Object.entries(d.by_tier).sort().map(([t, n]) => `Tier ${t}: ${n}`).join(" · ")}</small></div>
+        <div className="stat"><span className="label">Journal entries</span><b>{d.entries.toLocaleString()}</b></div>
+        <div className="stat"><span className="label">Customer naira held</span><b><Money value={i.assets.find((a) => a.asset === "NGN")?.customer_balances ?? 0} /></b></div>
       </div>
 
-      <section className="card">
-        <header className="card-head"><h2>Money in, by day</h2><span className="muted small">naira credited to customer wallets</span></header>
+      <section className="section">
+        <div className="section-head"><h2>Money in, by day</h2><span className="faint small">Naira credited to customer wallets</span></div>
         <VolumeChart rows={d.volume_by_day} />
       </section>
 
-      <div className="grid-2">
-        <section className="card flush">
-          <header className="card-head pad"><h2>Assets</h2></header>
-          <table className="table">
-            <thead><tr><th>Asset</th><th className="num">Customers</th><th className="num">System</th><th className="num">Net</th></tr></thead>
-            <tbody>{i.assets.map((a) => (
-              <tr key={a.asset}><td><b>{a.asset}</b></td><td className="num mono">{Number(a.customer_balances).toLocaleString(undefined, { maximumFractionDigits: 8 })}</td>
-                <td className="num mono">{Number(a.system_balances).toLocaleString(undefined, { maximumFractionDigits: 8 })}</td>
-                <td className={`num mono ${Number(a.net) === 0 ? "pos" : "neg"}`}>{Number(a.net) === 0 ? "0 ✓" : a.net}</td></tr>
-            ))}</tbody>
-          </table>
+      <div className="cols" style={{ gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)" }}>
+        <section className="panel">
+          <div className="section-head" style={{ padding: "16px 20px 0" }}><h2>Assets</h2></div>
+          <div className="table-wrap">
+            <table className="table">
+              <thead><tr><th>Asset</th><th className="r">Customers</th><th className="r">System</th><th className="r">Net</th></tr></thead>
+              <tbody>{i.assets.map((a) => (
+                <tr key={a.asset}><td><b>{a.asset}</b></td>
+                  <td className="r mono">{Number(a.customer_balances).toLocaleString(undefined, { maximumFractionDigits: 8 })}</td>
+                  <td className="r mono">{Number(a.system_balances).toLocaleString(undefined, { maximumFractionDigits: 8 })}</td>
+                  <td className={`r mono ${Number(a.net) === 0 ? "pos" : "danger"}`}>{Number(a.net) === 0 ? "0 ✓" : a.net}</td></tr>
+              ))}</tbody>
+            </table>
+          </div>
         </section>
-        <section className="card flush">
-          <header className="card-head pad"><h2>Latest entries</h2></header>
-          <table className="table">
-            <tbody>{d.recent.map((r) => (
-              <tr key={r.reference}><td><b className="mono small">{r.reference}</b><div className="muted small">{KIND_LABEL[r.kind]} · {r.by ?? "system"}</div></td>
-                <td className="small">{r.description}</td><td className="num muted small">{when(r.created_at)}</td></tr>
-            ))}</tbody>
-          </table>
+        <section className="panel">
+          <div className="section-head" style={{ padding: "16px 20px 0" }}><h2>Latest entries</h2></div>
+          <div className="table-wrap">
+            <table className="table">
+              <tbody>{d.recent.map((r) => (
+                <tr key={r.reference}><td><span className="mono small">{r.reference}</span><div className="faint xs">{KIND_LABEL[r.kind]} · {r.by ?? "system"}</div></td>
+                  <td className="small">{r.description}</td><td className="r faint xs">{when(r.created_at)}</td></tr>
+              ))}</tbody>
+            </table>
+          </div>
         </section>
       </div>
     </div>

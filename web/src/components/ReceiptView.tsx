@@ -1,47 +1,47 @@
 import { Receipt } from "../lib/api";
-import { amountFor, groupNumber, KIND_LABEL, longDate, naira, units } from "../lib/format";
+import { groupNumber, KIND_LABEL, longDate, units } from "../lib/format";
 import Icon from "./Icon";
-import { CopyButton } from "./ui";
+import { Amount, CopyButton, Money } from "./ui";
 
-/** A receipt card for one journal entry, from the viewer's side. */
+/** A receipt for one journal entry, from the viewer's side. */
 export default function ReceiptView({ r }: { r: Receipt }) {
   const m = r.metadata || {};
   const main = r.lines.find((l) => l.asset === "NGN") ?? r.lines[0];
   const incoming = main && Number(main.amount) > 0;
-  const rows: [string, string][] = [];
+  const rows: [string, React.ReactNode][] = [];
   if (r.kind === "transfer") {
-    rows.push([incoming ? "From" : "To", `${incoming ? m.from?.name : m.to?.name} · ${groupNumber(incoming ? m.from?.account_number : m.to?.account_number)}`]);
-    if (m.narration) rows.push(["Narration", m.narration]);
+    const p = incoming ? m.from : m.to;
+    rows.push([incoming ? "From" : "To", <>{p?.name} <span className="faint mono">{groupNumber(p?.account_number)}</span></>]);
+    if (m.narration && m.narration !== "Transfer") rows.push(["Note", m.narration]);
   }
   if (r.kind === "withdrawal") {
     rows.push(["To", `${m.bank?.account_name} · ${m.bank?.name}`]);
-    rows.push(["Account", m.bank?.account_number]);
+    rows.push(["Account", <span className="mono">{m.bank?.account_number}</span>]);
     rows.push(["Payout", "Simulated (demo)"]);
   }
-  if (r.kind === "deposit") rows.push(["Method", m.method === "demo" ? "Demo funds" : "Card via Paystack (test mode)"]);
+  if (r.kind === "deposit") rows.push(["Method", m.method === "demo" ? "Demo naira" : "Card via Paystack (test mode)"]);
   if (r.kind === "buy" || r.kind === "sell") {
-    rows.push(["Price", `${naira(m.price)} per ${m.asset}`]);
-    rows.push(["Market price", naira(m.market_price)]);
-    rows.push(["Spread", `${Number(m.spread) * 100}%`]);
-    rows.push([r.kind === "buy" ? "You received" : "You sold", `${units(m.units)} ${m.asset}`]);
+    rows.push([r.kind === "buy" ? "Bought" : "Sold", `${units(m.units)} ${m.asset}`]);
+    rows.push(["Price", <><Money value={m.price} /> per {m.asset}</>]);
+    rows.push(["Market price", <><Money value={m.market_price} /> · {Number(m.spread) * 100}% spread</>]);
   }
   rows.push(["Date", longDate(r.created_at)]);
   rows.push(["Type", KIND_LABEL[r.kind] ?? r.kind]);
 
+  const heading = r.kind === "transfer" ? (incoming ? "Money received" : "Transfer complete") : r.description;
   return (
     <div className="receipt">
-      <span className="receipt-ok"><Icon name="check" size={26} /></span>
-      <span className="muted">{r.kind === "transfer" ? (incoming ? "Money received" : "Transfer successful") : r.description}</span>
-      <div className="receipt-amount">{main ? amountFor(main.asset, main.amount, true) : ""}</div>
-      {r.lines.length > 1 && (
-        <div className="receipt-legs">
-          {r.lines.map((l) => <span key={l.asset} className={Number(l.amount) > 0 ? "pos" : ""}>{amountFor(l.asset, l.amount, true)}</span>)}
-        </div>
-      )}
-      <dl>
+      <div className="receipt-top">
+        <span className="receipt-status"><Icon name="checkCircle" size={16} weight="fill" />{heading}</span>
+        <div className={`receipt-amount ${incoming ? "pos" : ""}`}>{main && <Amount asset={main.asset} value={main.amount} signed />}</div>
+        {r.lines.length > 1 && (
+          <div className="receipt-legs">{r.lines.filter((l) => l !== main).map((l) => <Amount key={l.asset} asset={l.asset} value={l.amount} signed />)}</div>
+        )}
+      </div>
+      <dl className="dl">
         {rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
-        <div><dt>Reference</dt><dd className="mono">{r.reference} <CopyButton text={r.reference} label="" /></dd></div>
-        {main && <div><dt>Balance after</dt><dd>{amountFor(main.asset, main.balance_after)}</dd></div>}
+        <div><dt>Reference</dt><dd><span className="mono">{r.reference}</span><CopyButton text={r.reference} label="" className="btn ghost icon sm no-print" /></dd></div>
+        {main && <div><dt>Balance after</dt><dd><Amount asset={main.asset} value={main.balance_after} /></dd></div>}
       </dl>
     </div>
   );

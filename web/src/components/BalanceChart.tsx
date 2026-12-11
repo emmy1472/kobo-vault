@@ -1,11 +1,11 @@
 import { useMemo, useRef, useState } from "react";
-import { naira, nairaShort } from "../lib/format";
+import { naira } from "../lib/format";
 
 type Point = { t: number; v: number };
 
 /** Naira balance over time as a step line (balances change at transactions, not in between). */
 export default function BalanceChart({ points, hidden }: { points: Point[]; hidden?: boolean }) {
-  const W = 640, H = 180, PAD = { l: 8, r: 8, t: 12, b: 22 };
+  const W = 480, H = 170, PAD = { l: 8, r: 8, t: 12, b: 22 };
   const box = useRef<SVGSVGElement>(null);
   const [hover, setHover] = useState<number | null>(null);
 
@@ -23,7 +23,7 @@ export default function BalanceChart({ points, hidden }: { points: Point[]; hidd
     return { x, y, d, area, ticks, t1 };
   }, [points]);
 
-  if (!g) return <div className="chart-empty muted">Your balance history will appear after a few transactions.</div>;
+  if (!g) return <div className="empty"><p>Your balance history will appear after a few transactions.</p></div>;
 
   const onMove = (e: React.PointerEvent) => {
     const r = box.current!.getBoundingClientRect();
@@ -40,7 +40,7 @@ export default function BalanceChart({ points, hidden }: { points: Point[]; hidd
         onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
         <defs>
           <linearGradient id="bal-fill" x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0" stopColor="var(--accent)" stopOpacity="0.22" />
+            <stop offset="0" stopColor="var(--accent)" stopOpacity="0.14" />
             <stop offset="1" stopColor="var(--accent)" stopOpacity="0" />
           </linearGradient>
         </defs>
@@ -54,8 +54,8 @@ export default function BalanceChart({ points, hidden }: { points: Point[]; hidd
         ))}
         {h && (
           <g>
-            <line x1={g.x(h.t)} x2={g.x(h.t)} y1={PAD.t} y2={H - PAD.b} className="crosshair" />
-            <circle cx={g.x(h.t)} cy={g.y(h.v)} r="5" fill="var(--accent)" stroke="var(--card)" strokeWidth="2" />
+            <line x1={g.x(h.t)} x2={g.x(h.t)} y1={PAD.t} y2={H - PAD.b} stroke="var(--line-strong)" strokeDasharray="3 3" />
+            <circle cx={g.x(h.t)} cy={g.y(h.v)} r="5" fill="var(--accent)" stroke="var(--surface)" strokeWidth="2" />
           </g>
         )}
       </svg>
@@ -65,7 +65,6 @@ export default function BalanceChart({ points, hidden }: { points: Point[]; hidd
           <span>{new Date(h.t).toLocaleString("en-NG", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</span>
         </div>
       )}
-      <span className="chart-max muted">{hidden ? "" : `max ${nairaShort(Math.max(...points.map((p) => p.v)))}`}</span>
     </div>
   );
 }
