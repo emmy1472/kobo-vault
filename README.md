@@ -4,7 +4,7 @@
 
 [![CI](https://github.com/emmy1472/kobo-vault/actions/workflows/ci.yml/badge.svg)](https://github.com/emmy1472/kobo-vault/actions/workflows/ci.yml)
 
-**Live demo:** https://kobo-vault.vercel.app · **API docs:** https://kobo-vault-api.vercel.app/api/docs/
+**Live demo:** https://kobo-vault-app.vercel.app · **API docs:** https://kobo-vault-api.vercel.app/api/docs/
 
 | Demo login | Password | What to try |
 |---|---|---|

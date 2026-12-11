@@ -1,0 +1,7 @@
+{
+  "outputDirectory": "public",
+  "buildCommand": "python3 manage.py migrate --noinput && python3 manage.py seed_demo && mkdir -p public && printf 'User-agent: *\nDisallow: /\n' > public/robots.txt",
+  "functions": { "api/index.py": { "maxDuration": 60, "includeFiles": "**/*.py" } },
+  "rewrites": [{ "source": "/(.*)", "destination": "/api/index.py" }],
+  "crons": [{ "path": "/api/cron/reset-demo/", "schedule": "0 5 * * *" }]
+}
