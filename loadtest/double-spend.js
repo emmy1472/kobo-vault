@@ -7,26 +7,33 @@
 //
 // Run: k6 run loadtest/double-spend.js   (or -e BASE_URL=https://kobo-vault-api.vercel.app)
 import http from "k6/http";
-import { check, fail } from "k6";
+import { check } from "k6";
 import { Counter } from "k6/metrics";
-import { API, auth, nairaBalance, newCustomer, post } from "./lib.js";
+import { abort, API, auth, nairaBalance, newCustomer, post } from "./lib.js";
 
 const PIN = "2580";
 const FUNDS = 10000, EACH = 1000, ATTEMPTS = 20;
 const accepted = new Counter("transfers_accepted");
 const refused = new Counter("transfers_refused");
+const checked = new Counter("invariants_checked");
+const INVARIANTS = 9;  // a run that checks fewer than this (e.g. crashed early) must fail, not pass vacuously
 
 export const options = {
   iterations: 1,
   vus: 1,
   batch: ATTEMPTS,
   batchPerHost: ATTEMPTS,
-  thresholds: { checks: ["rate==1"] },  // every invariant must hold, or the run fails
+  thresholds: { checks: ["rate==1"], invariants_checked: [`count>=${INVARIANTS}`] },  // all checked, all held
 };
+
+function verify(invariants) {
+  checked.add(Object.keys(invariants).length);
+  return check(null, invariants);
+}
 
 function fund(token, amount) {
   const r = post("/deposits/", { amount: String(amount), method: "demo" }, token);
-  if (r.status >= 300) fail(`demo deposit -> ${r.status} ${r.body}`);
+  if (r.status >= 300) abort(`demo deposit -> ${r.status} ${r.body}`);
 }
 
 function transfer(token, to, amount, key) {
@@ -50,14 +57,14 @@ export default function () {
   refused.add(no);
   const other = responses.filter((r) => r.status !== 201 && r.status !== 422).map((r) => `${r.status} ${r.body}`);
 
-  check(null, {
+  verify({
     [`exactly ${FUNDS / EACH} of ${ATTEMPTS} transfers accepted (got ${ok})`]: () => ok === FUNDS / EACH,
     [`the rest refused for insufficient funds (got ${no})`]: () => no === ATTEMPTS - FUNDS / EACH,
     [`no errors or other statuses (${other.slice(0, 2).join(" | ")})`]: () => other.length === 0,
   });
   const senderLeft = nairaBalance(sender.token);
   const receiverGot = nairaBalance(receiver.token);
-  check(null, {
+  verify({
     [`sender ends at exactly ₦0 (got ₦${senderLeft})`]: () => senderLeft === 0,
     [`receiver got exactly ₦${FUNDS} (got ₦${receiverGot})`]: () => receiverGot === FUNDS,
   });
@@ -69,7 +76,7 @@ export default function () {
   const key = `retry-${run}`;
   const retries = http.batch(Array.from({ length: 8 }, () => transfer(payer.token, payee.accountNumber, 2000, key)));
   const refs = new Set(retries.filter((r) => r.status === 201).map((r) => r.json("reference")));
-  check(null, {
+  verify({
     [`every retry answered with a receipt (${retries.map((r) => r.status).join(",")})`]: () => retries.every((r) => r.status === 201),
     [`one single transfer behind all retries (refs: ${[...refs].join(",")})`]: () => refs.size === 1,
     "payer debited once: ₦3,000 left": () => nairaBalance(payer.token) === 3000,
