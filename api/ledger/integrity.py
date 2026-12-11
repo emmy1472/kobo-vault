@@ -1,31 +1,44 @@
-"""Prove the books balance: re-derive everything from postings and compare."""
+"""Prove the books balance: re-derive everything from postings and compare.
 
+The database only groups and sums; every comparison happens here in Python at the ledger's
+precision (8 dp). SQLite sums decimals as floating point, so comparing inside SQL would report
+false mismatches like 0.00273263 != 0.00273263000000000001.
+"""
+
+from collections import defaultdict
 from decimal import Decimal
 
-from django.db.models import F, OuterRef, Subquery, Sum, Value
-from django.db.models.functions import Coalesce
+from django.db.models import Sum
 
 from .models import Account, Asset, Posting
+
+PRECISION = Decimal("1e-8")
+
+
+def q(value) -> Decimal:
+    return Decimal(str(value or 0)).quantize(PRECISION)
 
 
 def check() -> dict:
     # 1. Every journal entry sums to zero per asset.
-    groups = Posting.objects.values("entry_id", "account__asset_id").annotate(total=Sum("amount")).exclude(total=0)
-    unbalanced = [g["entry_id"] for g in groups[:20]]
+    unbalanced = sorted({
+        str(g["entry_id"])
+        for g in Posting.objects.values("entry_id", "account__asset_id").annotate(total=Sum("amount"))
+        if q(g["total"]) != 0
+    })
 
     # 2. Every cached balance equals the sum of that account's postings.
-    posted = Posting.objects.filter(account=OuterRef("pk")).values("account").annotate(s=Sum("amount")).values("s")
-    mismatched = list(
-        Account.objects.annotate(derived=Coalesce(Subquery(posted), Value(Decimal("0"))))
-        .exclude(balance=F("derived")).values_list("pk", flat=True)[:20]
-    )
+    derived = {g["account_id"]: q(g["total"]) for g in Posting.objects.values("account_id").annotate(total=Sum("amount"))}
+    accounts = list(Account.objects.values("pk", "asset_id", "kind", "balance"))
+    mismatched = [a["pk"] for a in accounts if q(a["balance"]) != derived.get(a["pk"], Decimal("0.00000000"))]
 
-    # 3. Across the whole system, each asset nets to zero (customer money = what came in from outside).
+    # 3. Across the whole system each asset nets to zero (customer money = what came in from outside).
+    totals: dict[tuple[str, str], Decimal] = defaultdict(Decimal)
+    for a in accounts:
+        totals[(a["asset_id"], a["kind"])] += q(a["balance"])
     per_asset = []
     for asset in Asset.objects.all():
-        rows = Account.objects.filter(asset=asset)
-        customers = rows.filter(kind=Account.WALLET).aggregate(s=Sum("balance"))["s"] or Decimal("0")
-        system = rows.filter(kind=Account.SYSTEM).aggregate(s=Sum("balance"))["s"] or Decimal("0")
+        customers, system = totals[(asset.code, Account.WALLET)], totals[(asset.code, Account.SYSTEM)]
         per_asset.append({
             "asset": asset.code,
             "customer_balances": asset.fmt(customers),
@@ -37,8 +50,8 @@ def check() -> dict:
     return {
         "ok": ok,
         "postings_checked": Posting.objects.count(),
-        "accounts_checked": Account.objects.count(),
-        "unbalanced_entries": [str(e) for e in unbalanced],
-        "mismatched_accounts": mismatched,
+        "accounts_checked": len(accounts),
+        "unbalanced_entries": unbalanced[:20],
+        "mismatched_accounts": mismatched[:20],
         "assets": per_asset,
     }

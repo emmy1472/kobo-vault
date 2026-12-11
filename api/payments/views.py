@@ -11,6 +11,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
+from ledger.models import Account, JournalEntry
 from ledger.serializers import receipt
 from users.pin import verify_pin
 
@@ -77,6 +78,24 @@ class ResolveView(APIView):
             "account_number": acc.number, "name": acc.owner.short_name,
             "is_self": acc.owner_id == request.user.pk,
         })
+
+
+class RecentPayeesView(APIView):
+    @extend_schema(tags=["payments"], summary="People you've recently sent money to or received from", responses=OpenApiTypes.OBJECT)
+    def get(self, request):
+        mine = Account.objects.filter(owner=request.user, asset_id="NGN").values_list("number", flat=True).first()
+        seen, out = set(), []
+        for meta in JournalEntry.objects.filter(kind=JournalEntry.TRANSFER, postings__account__owner=request.user)                 .order_by("-created_at").values_list("metadata", flat=True)[:40]:
+            for side in ("to", "from"):
+                party = (meta or {}).get(side) or {}
+                number = party.get("account_number")
+                if number and number != mine and number not in seen:
+                    seen.add(number)
+                    out.append({"name": party.get("name", ""), "account_number": number})
+        if not out and settings.DEMO_MODE:  # new sign-ups: suggest the demo customers to try a transfer
+            demo = Account.objects.filter(asset_id="NGN", owner__is_demo=True, owner__is_staff=False)                 .exclude(owner=request.user).select_related("owner")
+            out = [{"name": a.owner.short_name, "account_number": a.number, "demo": True} for a in demo]
+        return Response(out[:6])
 
 
 class TransferView(MoneyView):

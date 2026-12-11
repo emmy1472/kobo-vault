@@ -31,6 +31,7 @@ urlpatterns = [
     # naira money movement
     path("api/payments/config/", payments.PaymentsConfigView.as_view()),
     path("api/transfers/resolve/", payments.ResolveView.as_view()),
+    path("api/transfers/recent/", payments.RecentPayeesView.as_view()),
     path("api/transfers/", payments.TransferView.as_view()),
     path("api/withdrawals/", payments.WithdrawView.as_view()),
     path("api/deposits/", payments.DepositView.as_view()),

@@ -67,6 +67,11 @@ class TransferTests(BankTestCase):
         self.assertEqual(res.data["lines"][0]["counterparty"], "Tunde B.")
         self.assertTrue(res.data["reference"].startswith("KV"))
 
+    def test_recent_payees(self):
+        self.send()
+        res = self.client.get("/api/transfers/recent/")
+        self.assertEqual(res.data, [{"name": "Tunde B.", "account_number": self.number(self.tunde)}])
+
     def test_retried_request_with_same_key_sends_once(self):
         r1 = self.send(idempotency_key="abc-123")
         r2 = self.send(idempotency_key="abc-123")

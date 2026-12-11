@@ -74,6 +74,15 @@ class LedgerTests(BankTestCase):
         self.assertFalse(report["ok"])
         self.assertIn(self.t.pk, report["mismatched_accounts"])
 
+    def test_integrity_is_exact_for_many_small_crypto_amounts(self):
+        """Regression: SQLite sums decimals as floats; three BTC buys once showed as a 'mismatch'."""
+        desk = system_account("house:test-desk", "BTC")
+        btc = Account.objects.get(owner=self.ada, asset_id="BTC")
+        for amt in ("0.00187434", "0.00070287", "0.00015542", "0.00000001", "0.12345678"):
+            post_entry(kind="buy", lines=[Line(desk, -Decimal(amt)), Line(btc, Decimal(amt))])
+        report = integrity.check()
+        self.assertTrue(report["ok"], report)
+
     def test_account_numbers_carry_a_check_digit(self):
         n = new_account_number()
         self.assertTrue(is_valid_account_number(n))
