@@ -1,0 +1,7 @@
+# Optional local hook: pip install pre-commit && pre-commit install
+# Blocks a commit that contains a secret before it ever reaches GitHub.
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.24.2
+    hooks:
+      - id: gitleaks

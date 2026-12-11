@@ -44,6 +44,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "kobovault.middleware.ApiSecurityHeaders",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -160,3 +161,9 @@ TESTING = "test" in sys.argv
 if TESTING:
     PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
     LOGGING["loggers"] = {"django.request": {"level": "ERROR"}}  # expected 4xx in tests aren't noise-worthy
+
+# --- Error tracking (no-op unless SENTRY_DSN is set) ---
+if not TESTING:
+    from kobovault.observability import init_sentry
+
+    init_sentry()

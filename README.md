@@ -3,6 +3,9 @@
 **Naira accounts and crypto wallets on a double-entry ledger.** Send money with a transaction PIN, fund with a card (Paystack test mode), trade BTC/ETH/USDT/SOL at a locked price, and watch a back office prove, from scratch, that the books balance.
 
 [![CI](https://github.com/emmy1472/kobo-vault/actions/workflows/ci.yml/badge.svg)](https://github.com/emmy1472/kobo-vault/actions/workflows/ci.yml)
+[![k6](https://github.com/emmy1472/kobo-vault/actions/workflows/k6.yml/badge.svg)](https://github.com/emmy1472/kobo-vault/actions/workflows/k6.yml)
+[![ZAP](https://github.com/emmy1472/kobo-vault/actions/workflows/zap.yml/badge.svg)](https://github.com/emmy1472/kobo-vault/actions/workflows/zap.yml)
+[![Secret scan](https://github.com/emmy1472/kobo-vault/actions/workflows/gitleaks.yml/badge.svg)](https://github.com/emmy1472/kobo-vault/actions/workflows/gitleaks.yml)
 
 **Live demo:** https://kobo-vault-app.vercel.app · **API docs:** https://kobo-vault-api.vercel.app/api/docs/
 
@@ -63,6 +66,24 @@ flowchart LR
 
 A bug the integrity check caught during development: SQLite sums decimals as floating point, so comparing balances *inside* SQL flagged correct BTC balances as off by about 1e-20. Comparisons now happen in Python at the ledger's 8-decimal precision, and there's a regression test for it (`test_integrity_is_exact_for_many_small_crypto_amounts`).
 
+## Production readiness
+
+| | Tool | What it proves | Where |
+|---|---|---|---|
+| **Concurrency** | k6 | A customer with ₦10,000 fires **20 transfers of ₦1,000 at the same instant**: exactly 10 succeed, 10 are refused, the balance ends at exactly ₦0. The same transfer retried 8 times at once moves money **once**. Then the whole ledger is re-derived and must balance. | [`loadtest/`](loadtest), [k6 workflow](.github/workflows/k6.yml) (Postgres, every push) |
+| **Load** | k6 | 25 concurrent customers browsing balances, history and prices: p95 under 800 ms, under 1% errors. | [`loadtest/load.js`](loadtest/load.js) |
+| **Security** | OWASP ZAP | Weekly and post-deploy scans of the live web app and of every API endpoint from the OpenAPI schema. | [ZAP workflow](.github/workflows/zap.yml), rules in [`.zap/`](.zap) |
+| **Hardening** | headers | Strict CSP, HSTS, no framing, `no-store` on every API response (balances are never cached). | [`web/vercel.json`](web/vercel.json), [`api/kobovault/middleware.py`](api/kobovault/middleware.py) |
+| **Secrets** | gitleaks | Full git history scanned on every push and weekly; optional pre-commit hook. | [workflow](.github/workflows/gitleaks.yml), [`.gitleaks.toml`](.gitleaks.toml) |
+| **Errors** | Sentry | API and web errors with stack traces. **PINs, passwords, BVN/NIN and tokens are scrubbed before anything leaves the server** (tested). | [`api/kobovault/observability.py`](api/kobovault/observability.py), [`web/src/lib/sentry.ts`](web/src/lib/sentry.ts) |
+| **Monitoring** | Grafana | Dashboard read straight from the ledger tables: ledger drift (must be 0), money in by day, deposits by status, trades per asset. Runs as a **read-only role that cannot see password/PIN hashes or KYC data**; CI proves both. | [`grafana/`](grafana) |
+
+Run the race test yourself against any deployment:
+
+```bash
+k6 run -e BASE_URL=https://kobo-vault-api.vercel.app loadtest/double-spend.js
+```
+
 ## Stack
 
 | | |
@@ -72,7 +93,7 @@ A bug the integrity check caught during development: SQLite sums decimals as flo
 | Web | React 19, React Router 7, TypeScript, Vite; no UI kit, hand-built SVG charts |
 | Integrations | Paystack (test mode), CoinGecko public prices |
 | Hosting | Vercel (Python function + static site), Vercel Cron for the daily demo reset |
-| CI | GitHub Actions: Django checks, migration drift check, strict OpenAPI validation, 51 tests, typed web build |
+| CI | GitHub Actions: Django checks, migration drift check, strict OpenAPI validation, 53 tests, typed web build, k6 on Postgres, ZAP, gitleaks |
 
 ## Project layout
 

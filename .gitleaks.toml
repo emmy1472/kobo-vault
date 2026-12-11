@@ -1,0 +1,14 @@
+# gitleaks config: the default rules plus allowlists for values that are public by design.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Published demo credentials and test fixtures, not secrets"
+paths = [
+  '''api/tests/''',
+  '''loadtest/''',
+]
+regexes = [
+  '''KoboDemo2026!''',                       # demo password, printed in the README on purpose
+  '''4084\s?0840\s?8408\s?4081''',          # Paystack's public test card
+]

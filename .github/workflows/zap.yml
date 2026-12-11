@@ -1,0 +1,46 @@
+name: Security scan (OWASP ZAP)
+# Scans OUR OWN live deployments only. Runs after deploys land on main, weekly, and on demand.
+on:
+  push:
+    branches: [main]
+    paths: ["web/**", "api/**", ".zap/**", ".github/workflows/zap.yml"]
+  schedule:
+    - cron: "0 7 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  web-baseline:
+    name: Web app (passive baseline)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Wait for the Vercel deploy of this commit
+        run: sleep 120
+        if: github.event_name == 'push'
+      - uses: zaproxy/action-baseline@v0.14.0
+        with:
+          target: https://kobo-vault-app.vercel.app
+          rules_file_name: .zap/web-rules.tsv
+          cmd_options: "-a -j"
+          allow_issue_writing: false
+          artifact_name: zap-web-report
+
+  api-scan:
+    name: API (OpenAPI-driven scan)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Wait for the Vercel deploy of this commit
+        run: sleep 120
+        if: github.event_name == 'push'
+      - uses: zaproxy/action-api-scan@v0.9.0
+        with:
+          target: https://kobo-vault-api.vercel.app/api/schema/
+          format: openapi
+          rules_file_name: .zap/api-rules.tsv
+          cmd_options: "-a -S"
+          allow_issue_writing: false
+          artifact_name: zap-api-report
